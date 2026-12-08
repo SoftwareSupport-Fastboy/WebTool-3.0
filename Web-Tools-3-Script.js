@@ -975,22 +975,16 @@ function SwitchIntoDarkMode() {
     const root = document.documentElement;
     const themeSwitchCheckbox = document.querySelector('.theme-switch__checkbox');
     const sunMoonIcon = document.getElementById('Sun-Moon_icon_ID');
-    const iframeOnboard = document.getElementById('iframe-onboard');
-    const iframeGoBooking = document.getElementById('iframe-gobooking');
     function updateDarkModeUI() {
         const enabled = localStorage.getItem('darkMode') === 'enabled';
         if (enabled) {
             root.classList.add('dark-mode');
             if (themeSwitchCheckbox) themeSwitchCheckbox.checked = true;
             if (sunMoonIcon) sunMoonIcon.className = 'moon-and-shadow-icon';
-            if (iframeOnboard) iframeOnboard.style.filter = 'invert(100%) brightness(2)';
-            if (iframeGoBooking) iframeGoBooking.style.filter = 'invert(100%) brightness(2)';
         } else {
             root.classList.remove('dark-mode');
             if (themeSwitchCheckbox) themeSwitchCheckbox.checked = false;
             if (sunMoonIcon) sunMoonIcon.className = 'sun-and-glow-icon';
-            if (iframeOnboard) iframeOnboard.style.filter = '';
-            if (iframeGoBooking) iframeGoBooking.style.filter = '';
         }
     }
     if (themeSwitchCheckbox) {
@@ -1066,61 +1060,6 @@ function startChecking() {
         startChecking();
     }, randomDelay);
 }
-
-
-
-const ONBOARD_ACTIVE_SUBTAB_KEY = 'webtool3_onboard_active_subtab';
-let activeOnboardSubtab = localStorage.getItem(ONBOARD_ACTIVE_SUBTAB_KEY) === 'v3' ? 'v3' : 'v2';
-
-function setActiveOnboardSubtab(tab) {
-    activeOnboardSubtab = tab === 'v3' ? 'v3' : 'v2';
-    try {
-        localStorage.setItem(ONBOARD_ACTIVE_SUBTAB_KEY, activeOnboardSubtab);
-    } catch (e) { }
-
-    document.querySelectorAll('#onboard-subtabs-bar .onboard-subtab-btn').forEach(function (btn) {
-        btn.classList.toggle('active', btn.dataset.onboardTab === activeOnboardSubtab);
-    });
-
-    const panelV2 = document.getElementById('onboard-panel-v2');
-    const panelV3 = document.getElementById('onboard-panel-v3');
-    const passcodeBtn = document.getElementById('passcode-gobooking-btn');
-    const takeMeThereBtn = document.getElementById('takemethere-gobooking-btn');
-
-    if (panelV2) panelV2.classList.toggle('DisplayNoneST', activeOnboardSubtab !== 'v2');
-    if (panelV3) panelV3.classList.toggle('DisplayNoneST', activeOnboardSubtab !== 'v3');
-    if (passcodeBtn) passcodeBtn.classList.toggle('DisplayNoneST', activeOnboardSubtab !== 'v3');
-    if (takeMeThereBtn) takeMeThereBtn.classList.toggle('DisplayNoneST', activeOnboardSubtab !== 'v3');
-}
-
-document.querySelectorAll('#onboard-subtabs-bar .onboard-subtab-btn').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-        setActiveOnboardSubtab(btn.dataset.onboardTab);
-    });
-});
-setActiveOnboardSubtab(activeOnboardSubtab);
-
-// Reload iframe theo tab con đang mở (Lịch Onboard 2.0 hoặc 3.0)
-document.getElementById("refresh-onboard")?.addEventListener("click", async function () {
-    const loader = document.getElementById('loader-Onboard_container');
-    if (loader) loader.classList.remove('hidden');
-
-    if (activeOnboardSubtab === 'v3') {
-        fetchGoBookingPasscode();
-        await loadGoBookingIframe();
-        setTimeout(function () {
-            if (loader) loader.classList.add('hidden');
-            StatusUpdateBox("Lịch Onboard 3.0", "Cập nhật thành công", "green");
-        }, 1500);
-    } else {
-        let iframe = document.getElementById("iframe-onboard");
-        if (iframe) iframe.src = iframe.src;
-        setTimeout(function () {
-            if (loader) loader.classList.add('hidden');
-            StatusUpdateBox("Lịch Onboard 2.0", "Cập nhật thành công", "green");
-        }, 2000);
-    }
-});
 
 
 
@@ -1405,263 +1344,6 @@ async function refreshLichTruc() {
         useRefreshLoader: true
     });
 }
-
-
-
-// Cầu nối (GapMiniApp Bridge) & Custom CSS Injector cho iframe Go Booking
-const GO_BOOKING_ORIGIN = "https://go-booking.gocheckin.net";
-const GO_BOOKING_FALLBACK_URL = "https://go-booking.gocheckin.net/?token=qJGEcWlaw79d-R8FnHGNXfztfCJh0Ul-ftFmLt7y&id=fastboyorder&domain=https://gci-cloud-do-nyc1-001.gci.fast-boy.net";
-const GO_BOOKING_AUTH_DATA = {
-    token: "qJGEcWlaw79d-R8FnHGNXfztfCJh0Ul-ftFmLt7y",
-    gClientId: "fastboyorder",
-    domain: "https://gci-cloud-do-nyc1-001.gci.fast-boy.net"
-};
-
-let currentGoBookingPasscode = "";
-
-function setGoBookingPasscodeUI(passcode) {
-    if (passcode === undefined || passcode === null || String(passcode).trim() === "") return;
-    currentGoBookingPasscode = String(passcode).trim();
-    const btn = document.getElementById("passcode-gobooking-btn");
-    if (btn) {
-        btn.textContent = `Passcode: ${currentGoBookingPasscode}`;
-    }
-}
-
-function fetchGoBookingPasscode() {
-    const clientId = GO_BOOKING_AUTH_DATA.gClientId;
-    fetch("https://tool-pos.fast-boy.net/api/user-info?clientId=" + encodeURIComponent(clientId))
-        .then(function (r) {
-            if (!r.ok) throw new Error("HTTP " + r.status);
-            return r.json();
-        })
-        .then(function (arr) {
-            if (!Array.isArray(arr)) return;
-            var item = arr.find(function (x) {
-                return x.result && x.result.data && Object.prototype.hasOwnProperty.call(x.result.data, "turn_passcode");
-            });
-            if (item && item.result.data.turn_passcode !== undefined) {
-                setGoBookingPasscodeUI(item.result.data.turn_passcode);
-            }
-        })
-        .catch(function (e) {
-            console.warn("Không lấy được passcode từ tool-pos API (sẽ dùng dữ liệu từ Go Booking):", e.message);
-        });
-}
-
-document.getElementById("passcode-gobooking-btn")?.addEventListener("click", function () {
-    if (currentGoBookingPasscode) {
-        navigator.clipboard?.writeText(currentGoBookingPasscode).catch(() => { });
-        StatusUpdateBox("Lịch Onboard 3.0", `Đã copy Passcode: <b style="color:orange">${currentGoBookingPasscode}</b>`, "green");
-    }
-    fetchGoBookingPasscode();
-});
-
-window.addEventListener("message", function (event) {
-    const iframe = document.getElementById("iframe-gobooking");
-    const isFromGoBooking =
-        (iframe && event.source === iframe.contentWindow) ||
-        (event.origin && event.origin.includes("gocheckin.net"));
-    if (!isFromGoBooking) return;
-
-    const msg = event.data;
-    if (!msg || typeof msg !== "object") return;
-
-    if (msg.type === "GO_BOOKING_PASSCODE" && msg.passcode) {
-        setGoBookingPasscodeUI(msg.passcode);
-        return;
-    }
-
-    if (!msg.action || !msg.id) return;
-
-    if (msg.action === "getAccessToken") {
-        event.source?.postMessage({
-            type: "execSuccessCallback",
-            id: msg.id,
-            data: GO_BOOKING_AUTH_DATA
-        }, "*");
-        return;
-    }
-
-    if (msg.action === "copyToClipboard" && msg.param?.text) {
-        navigator.clipboard?.writeText(msg.param.text).catch(() => { });
-    }
-
-    event.source?.postMessage({
-        type: "execSuccessCallback",
-        id: msg.id,
-        data: true
-    }, "*");
-});
-
-async function loadGoBookingIframe() {
-    const iframe = document.getElementById("iframe-gobooking");
-    if (!iframe) return;
-
-    try {
-        const res = await fetch(`${GO_BOOKING_ORIGIN}/`);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        let html = await res.text();
-
-        // Chuyển các đường dẫn tương đối gốc (/assets/..., /favicon...) sang domain đầy đủ
-        html = html
-            .replace(/<link[^>]*rel=["']manifest["'][^>]*>/gi, "")
-            .replace(/\b(href|src)=["']\/(?!\/)/gi, `$1="${GO_BOOKING_ORIGIN}/`);
-
-        const injectedHeadContent = `
-<base href="${GO_BOOKING_ORIGIN}/">
-<script>
-(function() {
-    var ORIGIN = "${GO_BOOKING_ORIGIN}";
-    var AUTH = ${JSON.stringify(GO_BOOKING_AUTH_DATA)};
-
-    // 1. Đảm bảo localStorage hoạt động ngay cả trong about:srcdoc / file://
-    try {
-        window.localStorage.setItem("__gb_test__", "1");
-        window.localStorage.removeItem("__gb_test__");
-    } catch (e) {
-        var mem = {};
-        var fakeStorage = {
-            getItem: function(k) { return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null; },
-            setItem: function(k, v) { mem[k] = String(v); },
-            removeItem: function(k) { delete mem[k]; },
-            clear: function() { mem = {}; }
-        };
-        try {
-            Object.defineProperty(window, "localStorage", { value: fakeStorage, configurable: true });
-        } catch (err) {}
-    }
-
-    try {
-        window.localStorage.setItem("id", AUTH.gClientId);
-        window.localStorage.setItem("accessToken", AUTH.token);
-        window.localStorage.setItem("domain", AUTH.domain);
-    } catch (e) {}
-
-    // 2. Chuyển mọi đường dẫn /assets/... động của Vite sang domain gốc
-    function patchUrlProp(Proto, prop) {
-        var desc = Object.getOwnPropertyDescriptor(Proto, prop);
-        if (!desc || !desc.set) return;
-        Object.defineProperty(Proto, prop, {
-            get: desc.get,
-            set: function(val) {
-                if (typeof val === "string" && val.charAt(0) === "/" && val.charAt(1) !== "/") {
-                    val = ORIGIN + val;
-                }
-                return desc.set.call(this, val);
-            },
-            configurable: true,
-            enumerable: true
-        });
-    }
-    patchUrlProp(HTMLLinkElement.prototype, "href");
-    patchUrlProp(HTMLScriptElement.prototype, "src");
-    patchUrlProp(HTMLImageElement.prototype, "src");
-
-    var origSetAttr = Element.prototype.setAttribute;
-    Element.prototype.setAttribute = function(name, value) {
-        if ((name === "href" || name === "src") && typeof value === "string" && value.charAt(0) === "/" && value.charAt(1) !== "/") {
-            value = ORIGIN + value;
-        }
-        return origSetAttr.call(this, name, value);
-    };
-
-    // 3. Shim History API để Vue Router không bị lỗi SecurityError trong srcdoc
-    var _histState = { back: null, current: "/", forward: null, position: 0, replaced: true, scroll: null };
-    try {
-        Object.defineProperty(History.prototype, "state", {
-            get: function() { return _histState; },
-            configurable: true
-        });
-        History.prototype.replaceState = function(state) { _histState = state; };
-        History.prototype.pushState = function(state) { _histState = state; };
-    } catch (e) {}
-
-    // 4. Đảm bảo Vue Router điều hướng thẳng vào trang chủ lịch hẹn ("home") & gửi turn_passcode ra ngoài
-    var routerTimer = setInterval(function() {
-        var appEl = document.getElementById("app");
-        var gp = appEl && appEl.__vue_app__ && appEl.__vue_app__.config && appEl.__vue_app__.config.globalProperties;
-        var router = gp && gp.$router;
-        if (router) {
-            clearInterval(routerTimer);
-            var curName = router.currentRoute && router.currentRoute.value && router.currentRoute.value.name;
-            if (curName !== "home") {
-                router.replace({ name: "home" }).catch(function() {});
-            }
-        }
-    }, 50);
-
-    var passcodeTimer = setInterval(function() {
-        var appEl = document.getElementById("app");
-        var gp = appEl && appEl.__vue_app__ && appEl.__vue_app__.config && appEl.__vue_app__.config.globalProperties;
-        var pinia = gp && gp.$pinia;
-        var ksStore = pinia && pinia._s && pinia._s.get("keyStorage");
-        var code = ksStore && ksStore.keyStorage && ksStore.keyStorage.turn_passcode;
-        if (code !== undefined && code !== null && String(code).trim() !== "") {
-            clearInterval(passcodeTimer);
-            window.parent.postMessage({ type: "GO_BOOKING_PASSCODE", passcode: String(code) }, "*");
-        }
-    }, 300);
-})();
-<\/script>
-<style id="webtool-gobooking-custom-style">
-    /* Ẩn hoàn toàn dấu chấm trạng thái trước tên nhân viên */
-    .staff-availability-dot {
-        display: none !important;
-    }
-
-    /* Thu gọn khoảng đệm thừa ở ô tiêu đề nhân viên để hiển thị rõ tên */
-    .business-calendar table.fc-scrollgrid thead tr .fc-col-header-cell-cushion,
-    .business-calendar .staff-inline thead tr .fc-col-header-cell-cushion {
-        padding: 3px 1px !important;
-    }
-
-    .calendar-staff-header {
-        border-radius: 0.5rem !important;
-    }
-
-    .calendar-staff-header > div {
-        padding: 4px 2px 2px 2px !important;
-        gap: 1px !important;
-    }
-
-    .calendar-staff-header p {
-        gap: 0 !important;
-        white-space: normal !important;
-        overflow: visible !important;
-        text-overflow: clip !important;
-        text-align: center !important;
-        justify-content: center !important;
-        font-size: 11.5px !important;
-        line-height: 1.15 !important;
-        word-break: break-word !important;
-        width: 100% !important;
-    }
-
-    .calendar-staff-header p > span.truncate {
-        white-space: normal !important;
-        overflow: visible !important;
-        text-overflow: clip !important;
-        display: block !important;
-        text-align: center !important;
-        width: 100% !important;
-        font-size: 10px !important;
-    }
-</style>
-`;
-
-        html = html.replace(/<head[^>]*>/i, match => match + injectedHeadContent);
-        iframe.removeAttribute("src");
-        iframe.srcdoc = html;
-    } catch (err) {
-        console.warn("Fallback sang URL trực tiếp cho Go Booking:", err);
-        iframe.removeAttribute("srcdoc");
-        iframe.src = GO_BOOKING_FALLBACK_URL;
-    }
-}
-
-loadGoBookingIframe();
-fetchGoBookingPasscode();
 
 
 
@@ -6746,12 +6428,10 @@ document.addEventListener('click', function (event) {
 //         document.documentElement.classList.toggle('dark-mode');
 //         localStorage.setItem('darkMode', 'enabled');
 //         sunMoonIcon.className = 'moon-and-shadow-icon';
-//         if (iframeOnboard) iframeOnboard.style.filter = 'invert(100%) brightness(2)'; // Nghịch màu iframe
 //     } else {
 //         document.documentElement.classList.remove('dark-mode');
 //         localStorage.setItem('darkMode', 'disabled');
 //         sunMoonIcon.className = 'sun-and-glow-icon';
-//         if (iframeOnboard) iframeOnboard.style.filter = ''; // Bỏ nghịch màu
 //     }
 // });
 

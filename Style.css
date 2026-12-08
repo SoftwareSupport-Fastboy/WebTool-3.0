@@ -896,42 +896,6 @@ iframe#webtool2 {
     margin-top: 0.5rem;
 }
 
-#Onboard_container {
-    overflow: hidden;
-    gap: 0.8rem;
-}
-
-.onboard-subtabs-bar {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 1rem;
-    width: 100%;
-    flex-shrink: 0;
-    height: 3rem;
-}
-
-.onboard-subtab-btn {
-    width: 45rem;
-    padding: 0 1.6rem;
-    font-size: 1.35rem;
-    font-weight: bold;
-    cursor: pointer;
-}
-
-.onboard-subtab-btn.active {
-    background-color: var(--colorblue);
-    border-color: orangered;
-    box-shadow: 0.25rem 0.25rem 0 orangered;
-}
-
-.onboard-subtab-panel {
-    width: 100%;
-    flex: 1;
-    min-height: 0;
-    height: 100%;
-}
-
 #lichtruccuoituan_container {
     overflow: hidden;
     justify-content: start;
@@ -1012,7 +976,6 @@ iframe#webtool2 {
 .My_To-Do-List_subject,
 .Calculator_container_subject,
 .lichtruccuoituan_container_subject,
-.Onboard_container_subject,
 .More-Document_container_subject,
 .Annoucements_container_subject {
     text-align: center;
@@ -2225,20 +2188,12 @@ tr.dragging td {
     content: "MD";
 }
 
-#first-body-main-container>.Onboard-Icon::after {
-    content: "LO";
-}
-
 #first-body-main-container>.Truc-Icon::after {
     content: "LT";
 }
 
 #first-body-main-container>.MD-Icon:hover:after {
     content: "More Documents";
-}
-
-#first-body-main-container>.Onboard-Icon:hover:after {
-    content: "LỊCH ON BOARD";
 }
 
 #first-body-main-container>.Truc-Icon:hover:after {
@@ -3055,38 +3010,6 @@ select> :first-child {
 .refresh-in-container,
 .refresh-in-container:hover {
     background-color: green;
-}
-
-.gobooking-passcode-btn {
-    min-width: auto;
-    min-height: 3.4rem;
-    height: 3.4rem;
-    padding: 0 1rem;
-    font-size: 1.25rem;
-    font-weight: bold;
-    border-radius: 0.8rem;
-    white-space: nowrap;
-    transform: none;
-    box-shadow: 0.2rem 0.2rem 0 orangered;
-}
-
-.gobooking-passcode-btn:hover {
-    background-color: orangered;
-    color: white;
-}
-
-.takemethere-in-container,
-.takemethere-in-container:hover {
-    background-color: var(--colorblue);
-    color: white;
-    min-width: 4.5rem;
-    min-height: 4.5rem;
-    height: 4.5rem;
-    width: 4.5rem;
-}
-
-.takemethere-in-container:hover {
-    background-color: orangered;
 }
 
 
