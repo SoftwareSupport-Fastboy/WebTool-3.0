@@ -1113,8 +1113,7 @@ document.getElementById("refresh-onboard")?.addEventListener("click", async func
             StatusUpdateBox("Lịch Onboard 3.0", "Cập nhật thành công", "green");
         }, 1500);
     } else {
-        let iframe = document.getElementById("iframe-onboard");
-        if (iframe) iframe.src = iframe.src;
+        await loadOnboardV2Iframe();
         setTimeout(function () {
             if (loader) loader.classList.add('hidden');
             StatusUpdateBox("Lịch Onboard 2.0", "Cập nhật thành công", "green");
@@ -1408,14 +1407,158 @@ async function refreshLichTruc() {
 
 
 
-// Cầu nối (GapMiniApp Bridge) & Custom CSS Injector cho iframe Go Booking
-const GO_BOOKING_ORIGIN = "https://go-booking.gocheckin.net";
-const GO_BOOKING_FALLBACK_URL = "https://go-booking.gocheckin.net/?token=qJGEcWlaw79d-R8FnHGNXfztfCJh0Ul-ftFmLt7y&id=fastboyorder&domain=https://gci-cloud-do-nyc1-001.gci.fast-boy.net";
-const GO_BOOKING_AUTH_DATA = {
-    token: "qJGEcWlaw79d-R8FnHGNXfztfCJh0Ul-ftFmLt7y",
-    gClientId: "fastboyorder",
-    domain: "https://gci-cloud-do-nyc1-001.gci.fast-boy.net"
+// Cấu hình tự động đăng nhập GCI (Lịch Onboard 2.0 & 3.0) + Cầu nối (GapMiniApp Bridge) & Custom CSS Injector cho iframe Go Booking
+const ONBOARD_LOGIN_CONFIG = {
+    clientId: "fastboyorder",
+    username: "minh_nguyen@fastboy.net",
+    password: "123456",
+    insightId: "136",
+    defaultDomain: "https://gci-cloud-do-nyc1-001.gci.fast-boy.net"
 };
+const ONBOARD_TOKEN_STORAGE_KEY = "webtool3_onboard_gci_token";
+const ONBOARD_DOMAIN_STORAGE_KEY = "webtool3_onboard_gci_domain";
+
+const GO_BOOKING_ORIGIN = "https://go-booking.gocheckin.net";
+const GO_BOOKING_AUTH_DATA = {
+    token: localStorage.getItem(ONBOARD_TOKEN_STORAGE_KEY) || "kOOYMOsEH49QZuzjR0WqA2sjU7tDFzGoKEXumMeS",
+    gClientId: ONBOARD_LOGIN_CONFIG.clientId,
+    domain: localStorage.getItem(ONBOARD_DOMAIN_STORAGE_KEY) || ONBOARD_LOGIN_CONFIG.defaultDomain
+};
+
+function getGoBookingFallbackUrl() {
+    return `${GO_BOOKING_ORIGIN}/?token=${encodeURIComponent(GO_BOOKING_AUTH_DATA.token)}&id=${encodeURIComponent(GO_BOOKING_AUTH_DATA.gClientId)}&domain=${encodeURIComponent(GO_BOOKING_AUTH_DATA.domain)}`;
+}
+
+function getOnboardV2Url() {
+    return `https://apps.gocheckin.net/pages/login?id=${encodeURIComponent(GO_BOOKING_AUTH_DATA.gClientId)}&token=${encodeURIComponent(GO_BOOKING_AUTH_DATA.token)}&insight_id=${encodeURIComponent(ONBOARD_LOGIN_CONFIG.insightId)}`;
+}
+
+function syncOnboardAuthUI() {
+    const takeMeThereBtn = document.getElementById("takemethere-gobooking-btn");
+    if (takeMeThereBtn) {
+        takeMeThereBtn.href = getGoBookingFallbackUrl();
+    }
+}
+
+async function resolveOnboardDomain() {
+    try {
+        const res = await fetch(`https://dns.fast-boy.net/site/get-info?id=${encodeURIComponent(ONBOARD_LOGIN_CONFIG.clientId)}&type=new`);
+        if (res.ok) {
+            const json = await res.json();
+            const rawDomain = json?.result?.data?.domain;
+            if (rawDomain) {
+                return String(rawDomain).replace(/^http:\/\//i, "https://").replace(/\/+$/, "");
+            }
+        }
+    } catch (e) {
+        console.warn("Không lấy được domain GCI từ DNS API, dùng domain mặc định:", e);
+    }
+    return GO_BOOKING_AUTH_DATA.domain || ONBOARD_LOGIN_CONFIG.defaultDomain;
+}
+
+async function validateOnboardToken(domain, token) {
+    if (!domain || !token) return false;
+    try {
+        const res = await fetch(`${domain}/v1/gocheckin/business/site/info`, {
+            method: "GET",
+            headers: {
+                "G-ClientID": ONBOARD_LOGIN_CONFIG.clientId,
+                "Authorization": `Bearer ${token}`
+            }
+        });
+        if (!res.ok) return false;
+        const json = await res.json();
+        return json?.result?.status === "OK";
+    } catch (e) {
+        return false;
+    }
+}
+
+async function loginOnboardGCI(domain) {
+    const formData = new FormData();
+    formData.append("username", ONBOARD_LOGIN_CONFIG.username);
+    formData.append("password", ONBOARD_LOGIN_CONFIG.password);
+
+    const res = await fetch(`${domain}/v1/user/form/login`, {
+        method: "POST",
+        headers: {
+            "G-ClientID": ONBOARD_LOGIN_CONFIG.clientId
+        },
+        body: formData
+    });
+    if (!res.ok) {
+        throw new Error(`Login GCI thất bại (HTTP ${res.status})`);
+    }
+    const json = await res.json();
+    const token = json?.result?.data?.access_token;
+    if (!token) {
+        throw new Error(json?.result?.message || "Không nhận được access_token từ GCI");
+    }
+    return token;
+}
+
+let onboardAuthPromise = null;
+async function ensureOnboardAuth(options = {}) {
+    const forceLogin = Boolean(options.forceLogin);
+    if (onboardAuthPromise && !forceLogin) {
+        return onboardAuthPromise;
+    }
+
+    const task = (async () => {
+        const domain = await resolveOnboardDomain();
+        let token = GO_BOOKING_AUTH_DATA.token;
+
+        if (!forceLogin && token) {
+            const isValid = await validateOnboardToken(domain, token);
+            if (isValid) {
+                GO_BOOKING_AUTH_DATA.domain = domain;
+                try {
+                    localStorage.setItem(ONBOARD_DOMAIN_STORAGE_KEY, domain);
+                } catch (e) { }
+                syncOnboardAuthUI();
+                return GO_BOOKING_AUTH_DATA;
+            }
+        }
+
+        const freshToken = await loginOnboardGCI(domain);
+        GO_BOOKING_AUTH_DATA.token = freshToken;
+        GO_BOOKING_AUTH_DATA.domain = domain;
+        try {
+            localStorage.setItem(ONBOARD_TOKEN_STORAGE_KEY, freshToken);
+            localStorage.setItem(ONBOARD_DOMAIN_STORAGE_KEY, domain);
+        } catch (e) { }
+        syncOnboardAuthUI();
+        return GO_BOOKING_AUTH_DATA;
+    })().finally(() => {
+        if (onboardAuthPromise === task) {
+            onboardAuthPromise = null;
+        }
+    });
+
+    onboardAuthPromise = task;
+    return task;
+}
+
+async function loadOnboardV2Iframe(options = {}) {
+    const iframe = document.getElementById("iframe-onboard");
+    if (!iframe) return;
+
+    try {
+        await ensureOnboardAuth(options);
+    } catch (err) {
+        console.warn("Lỗi tự động đăng nhập Lịch Onboard 2.0:", err);
+    }
+
+    const targetUrl = getOnboardV2Url();
+    if (iframe.src === targetUrl) {
+        iframe.src = "about:blank";
+        setTimeout(function () {
+            iframe.src = targetUrl;
+        }, 50);
+    } else {
+        iframe.src = targetUrl;
+    }
+}
 
 let currentGoBookingPasscode = "";
 
@@ -1494,9 +1637,15 @@ window.addEventListener("message", function (event) {
     }, "*");
 });
 
-async function loadGoBookingIframe() {
+async function loadGoBookingIframe(options = {}) {
     const iframe = document.getElementById("iframe-gobooking");
     if (!iframe) return;
+
+    try {
+        await ensureOnboardAuth(options);
+    } catch (authErr) {
+        console.warn("Lỗi tự động đăng nhập Lịch Onboard 3.0:", authErr);
+    }
 
     try {
         const res = await fetch(`${GO_BOOKING_ORIGIN}/`);
@@ -1656,12 +1805,20 @@ async function loadGoBookingIframe() {
     } catch (err) {
         console.warn("Fallback sang URL trực tiếp cho Go Booking:", err);
         iframe.removeAttribute("srcdoc");
-        iframe.src = GO_BOOKING_FALLBACK_URL;
+        iframe.src = getGoBookingFallbackUrl();
     }
 }
 
-loadGoBookingIframe();
-fetchGoBookingPasscode();
+(async function initOnboardCalendars() {
+    try {
+        await ensureOnboardAuth();
+    } catch (err) {
+        console.warn("Không thể tự động đăng nhập GCI lúc khởi tạo:", err);
+    }
+    loadOnboardV2Iframe();
+    loadGoBookingIframe();
+    fetchGoBookingPasscode();
+})();
 
 
 
